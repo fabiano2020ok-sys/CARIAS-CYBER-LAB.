@@ -1,4 +1,3 @@
-
 name: Compilar CARIAS CYBER LAB
 
 on:
@@ -31,14 +30,25 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Compilar APK
-        run: gradle assembleDebug
+      - name: Preparar assinatura
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > release-keystore.jks
+          printf 'storeFile=../release-keystore.jks\nstorePassword=%s\nkeyAlias=carias-release\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" > keystore.properties
+
+      - name: Compilar APK assinado
+        run: gradle :app:assembleRelease
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
-          name: CARIAS-CYBER-LAB-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: CARIAS-CYBER-LAB-RELEASE
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
 
-
-
+      - name: Limpar arquivos sensíveis
+        if: always()
+        run: rm -f release-keystore.jks keystore.properties
